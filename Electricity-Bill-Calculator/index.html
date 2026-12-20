@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Electricity Bill Calculator</title>
+  <meta name="description" content="Calculate your electricity bill from meter readings or units consumed, with custom rates, slabs, extra charges, a printable receipt and PDF download.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Cpath d='M36 8 16 36h14l-4 20 22-30H34z' fill='%23f59e0b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="app-header no-print">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="28" height="28"><path d="M36 6 14 36h15l-4 22 25-32H35z" fill="currentColor"/></svg>
+        </span>
+        <div>
+          <h1>Electricity Bill Calculator</h1>
+          <p>Enter your rate and units. Get a clear bill in seconds.</p>
+        </div>
+      </div>
+      <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to dark mode" title="Toggle dark / light theme">🌙</button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <div class="layout">
+
+      <!-- ===================== CALCULATOR FORM ===================== -->
+      <form id="billForm" class="card no-print" novalidate autocomplete="off">
+        <h2><span class="h-icon" aria-hidden="true">🔌</span> Enter Details</h2>
+
+        <div id="formAlert" class="alert alert-error" role="alert" hidden></div>
+        <div id="formWarning" class="alert alert-warn" role="status" hidden></div>
+
+        <fieldset>
+          <legend>Meter readings <span class="optional">(optional)</span></legend>
+          <div class="grid-2">
+            <div class="field">
+              <label for="prev">Previous Meter Reading</label>
+              <input type="number" id="prev" data-key="prev" min="0" step="any" inputmode="decimal" placeholder="e.g. 1250">
+              <small class="error" id="err-prev"></small>
+            </div>
+            <div class="field">
+              <label for="curr">Current Meter Reading</label>
+              <input type="number" id="curr" data-key="curr" min="0" step="any" inputmode="decimal" placeholder="e.g. 1500">
+              <small class="error" id="err-curr"></small>
+            </div>
+          </div>
+          <p class="hint" id="readingHint">Enter both readings and the units are worked out for you.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Consumption &amp; tariff</legend>
+          <div class="field">
+            <label for="units">Units Consumed (kWh)</label>
+            <input type="number" id="units" data-key="units" min="0" step="any" inputmode="decimal" placeholder="e.g. 250">
+            <small class="error" id="err-units"></small>
+            <p class="hint">Leave blank if you entered both meter readings. If both are given, the meter readings are used.</p>
+          </div>
+
+          <div class="field">
+            <label for="tariffMode">Tariff type</label>
+            <select id="tariffMode">
+              <option value="flat">Flat rate (one rate per unit)</option>
+              <option value="slab">Slab-based tariff (e.g. Tamil Nadu style)</option>
+            </select>
+          </div>
+
+          <div id="flatPanel" class="field">
+            <label for="rate">Rate Per Unit (₹)</label>
+            <input type="number" id="rate" data-key="rate" min="0" step="any" inputmode="decimal" placeholder="e.g. 8">
+            <small class="error" id="err-rate"></small>
+          </div>
+
+          <div id="slabPanel" hidden>
+            <div class="note">
+              <strong>Tamil Nadu tariff configuration.</strong>
+              Enter the slab limits and per-unit rates from your latest bill or your electricity board's current tariff
+              (TNPDCL, formerly TANGEDCO). This app does not include any government rates, so it can never use
+              outdated or unverified figures. The last slab applies to all remaining units.
+            </div>
+            <div id="slabList" class="dynamic-list"></div>
+            <button type="button" id="addSlab" class="btn btn-ghost btn-small">＋ Add slab</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Additional charges <span class="optional">(all optional)</span></legend>
+
+          <div class="field">
+            <label for="free">Free units / subsidy</label>
+            <input type="number" id="free" data-key="free" min="0" step="any" inputmode="decimal" placeholder="0">
+            <small class="error" id="err-free"></small>
+            <p class="hint">Units whose charge is waived. The cost of these first units is deducted from the bill. Leave blank if none.</p>
+          </div>
+
+          <div class="field">
+            <label>Other additional charges</label>
+            <div id="extraList" class="dynamic-list"></div>
+            <button type="button" id="addExtra" class="btn btn-ghost btn-small">＋ Add charge</button>
+          </div>
+
+          <div class="field">
+            <label for="fixed">Fixed Charges (₹)</label>
+            <input type="number" id="fixed" data-key="fixed" min="0" step="any" inputmode="decimal" placeholder="0">
+            <small class="error" id="err-fixed"></small>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="taxType">Tax / Surcharge type</label>
+              <select id="taxType">
+                <option value="percent">Percentage (%)</option>
+                <option value="amount">Fixed amount (₹)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="taxValue" id="taxLabel">Tax / Surcharge (%)</label>
+              <input type="number" id="taxValue" data-key="taxValue" min="0" step="any" inputmode="decimal" placeholder="0">
+              <small class="error" id="err-taxValue"></small>
+            </div>
+          </div>
+          <p class="hint">Tax or surcharge is applied on electricity + additional + fixed charges.</p>
+        </fieldset>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary" id="calcBtn">⚡ Calculate Bill</button>
+          <button type="button" class="btn btn-secondary" id="resetBtn">↺ Reset</button>
+        </div>
+      </form>
+
+      <!-- ===================== DASHBOARD ===================== -->
+      <section class="results no-print" aria-live="polite">
+        <div class="card hero-card">
+          <p class="hero-label">Final Electricity Bill Amount</p>
+          <p class="hero-amount" id="d-total">₹0.00</p>
+          <p class="hero-sub" id="d-sub">Fill in the details and press Calculate.</p>
+          <p class="stale" id="staleNote" hidden>Inputs changed. Press Calculate to update.</p>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><span class="stat-icon">📟</span><div><p>Previous Reading</p><strong id="d-prev">—</strong></div></div>
+          <div class="stat"><span class="stat-icon">📟</span><div><p>Current Reading</p><strong id="d-curr">—</strong></div></div>
+          <div class="stat"><span class="stat-icon">💡</span><div><p>Total Units Consumed</p><strong id="d-units">—</strong></div></div>
+          <div class="stat"><span class="stat-icon">🏷️</span><div><p>Rate Per Unit</p><strong id="d-rate">—</strong></div></div>
+          <div class="stat"><span class="stat-icon">⚡</span><div><p>Basic Electricity Charges</p><strong id="d-basic">—</strong></div></div>
+          <div class="stat"><span class="stat-icon">➕</span><div><p>Additional Charges</p><strong id="d-extra">—</strong></div></div>
+          <div class="stat"><span class="stat-icon">📌</span><div><p>Fixed Charges</p><strong id="d-fixed">—</strong></div></div>
+          <div class="stat"><span class="stat-icon">🧾</span><div><p>Tax / Surcharge</p><strong id="d-tax">—</strong></div></div>
+        </div>
+
+        <div class="card">
+          <h2><span class="h-icon" aria-hidden="true">🧮</span> Calculation Breakdown</h2>
+          <p class="formula" id="formulaLine">Units Consumed × Rate Per Unit = Electricity Bill</p>
+          <table class="breakdown" id="breakdownTable">
+            <tbody id="breakdownBody">
+              <tr><td colspan="2" class="empty">Your step-by-step breakdown will appear here.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================== RECEIPT ===================== -->
+    <section id="receiptSection" class="receipt-section">
+      <div class="receipt-toolbar no-print">
+        <h2><span class="h-icon" aria-hidden="true">🧾</span> Electricity Bill Receipt</h2>
+        <div class="toolbar-actions">
+          <button type="button" class="btn btn-secondary" id="printBtn" disabled>🖨️ Print</button>
+          <button type="button" class="btn btn-primary" id="pdfBtn" disabled>⬇️ Download PDF</button>
+        </div>
+      </div>
+      <article class="receipt" id="receiptBody">
+        <p class="empty">Calculate a bill to generate your receipt.</p>
+      </article>
+    </section>
+
+    <!-- ===================== SAMPLES ===================== -->
+    <section class="card samples no-print">
+      <h2><span class="h-icon" aria-hidden="true">📚</span> Sample Calculations</h2>
+      <p class="hint">Click a sample to load it into the calculator. All rates below are made-up examples, not official tariffs.</p>
+      <div class="sample-grid">
+        <button type="button" class="sample" data-sample="basic">
+          <strong>Basic</strong>
+          <span>₹8 × 250 units</span>
+          <em>= ₹2,000.00</em>
+        </button>
+        <button type="button" class="sample" data-sample="meter">
+          <strong>Meter readings</strong>
+          <span>1250 → 1480 at ₹6.50</span>
+          <em>= ₹1,495.00</em>
+        </button>
+        <button type="button" class="sample" data-sample="full">
+          <strong>With extra charges</strong>
+          <span>250 units at ₹7.50 + ₹30 + ₹50 + 5% tax</span>
+          <em>= ₹2,052.75</em>
+        </button>
+        <button type="button" class="sample" data-sample="slab">
+          <strong>Slab-based (illustrative)</strong>
+          <span>100 @ ₹3, next 100 @ ₹5, rest @ ₹8</span>
+          <em>= ₹1,200.00</em>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer no-print">
+    <div class="container">
+      <p>Electricity Bill Calculator · Built with HTML, CSS and JavaScript · Estimates only, not an official bill.</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
